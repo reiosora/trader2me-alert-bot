@@ -15,6 +15,7 @@ Logic (1:1 parity with Trader2me_v25.mq5 / Run 9 Sniper):
 
 import json
 import os
+import subprocess
 import sys
 import urllib.request
 import urllib.parse
@@ -301,6 +302,20 @@ def send_discord(text):
         return resp.status in (200, 204)
 
 
+def get_days_since_last_commit(now_ts):
+    """Return integer days since latest git commit (for GitHub Actions 60-day inactivity rule)."""
+    try:
+        out = subprocess.check_output(
+            ["git", "log", "-1", "--format=%ct"],
+            stderr=subprocess.DEVNULL,
+            timeout=5,
+        ).decode("utf-8").strip()
+        commit_ts = int(out)
+        return max(0, (now_ts - commit_ts) // 86400)
+    except Exception:
+        return None
+
+
 def notify_all(text):
     sent = []
     if send_telegram(text):
@@ -360,6 +375,8 @@ def main():
     k1, k2 = sto_k[-1], sto_k[-2]
     sto_buy = (k2 < STO_LOW and k1 >= STO_LOW)
     sto_sell = (k2 > STO_HIGH and k1 <= STO_HIGH)
+    sto_standby_buy = (k2 >= STO_LOW and k1 < STO_LOW)
+    sto_standby_sell = (k2 <= STO_HIGH and k1 > STO_HIGH)
 
     # RelVol >= 1.3x SMA20 on Shift 1..3
     rel_vals = []
@@ -387,6 +404,14 @@ def main():
         ready = (trend != 0 and adx_ok)
         hdr = "🔥 <b>[PRE-MARKET READY] EURUSD v2.5 Sniper</b>" if ready else "⏸️ <b>[PRE-MARKET] EURUSD v2.5 — รอดูก่อน</b>"
         news_str = ", ".join(near_news) if near_news else "CLEAR"
+        days_idle = get_days_since_last_commit(now_ts)
+        gh_warn = ""
+        if days_idle is not None and days_idle >= 56 and now_ict.hour < 16:
+            days_left = max(0, 60 - days_idle)
+            gh_warn = (
+                f"\n\n⏰ <b>[เตือนกฎ 60 วัน GitHub — เหลืออีก {days_left} วัน!]</b>\n"
+                f"ไม่ได้อัปเดต Repo มาแล้ว {days_idle} วัน — เข้า GitHub กด Edit/Commit เล็ก ๆ หรือกด Enable workflow เพื่อรีเซ็ตเวลาอีก 60 วันครับ!"
+            )
         bmsg = (
             f"{hdr}\n"
             f"🕒 {now_ict.strftime('%Y-%m-%d %H:%M')} ICT\n"
@@ -394,6 +419,7 @@ def main():
             f"📈 H1 ADX(14): <b>{adx_h1:.1f}</b> ({'OK 20-45' if adx_ok else 'WAIT'})\n"
             f"📰 Red News ±30m: {news_str}\n"
             f"➡️ {'เตรียมเฝ้าสัญญาณ BUY/SELL รอบนี้!' if ready else 'เทรนด์/ADX ยังไม่เข้าเงื่อนไข พักจอได้ครับ'}"
+            f"{gh_warn}"
         )
         print("\n=== BRIEFING MESSAGE ===")
         print(bmsg)
@@ -402,7 +428,41 @@ def main():
             print(f"Briefing delivered via: {sent or 'NONE'}")
         return
 
-    # Check signal gate
+    # --- Check STANDBY (Early Warning: Sto just entered <30 or >70 in aligned trend) ---
+    # Fires strictly ONCE on entry into zone (zero spam) giving 5-15 mins heads-up to open broker app!
+    standby_sig = 1 if (trend == 1 and sto_standby_buy) else (-1 if (trend == -1 and sto_standby_sell) else 0)
+    if standby_sig != 0 and adx_ok and not near_news:
+        est_sl_raw = calc_swing_sl(m5, standby_sig, atr_m5)
+        est_sl_dist = abs(raw_entry - est_sl_raw)
+        est_sl_pips = est_sl_dist / PIP_SIZE
+        d_h1_sb = get_nearest_opposing_sr(h1, PIVOT_SR_H1_LR, standby_sig, raw_entry)
+        d_h4_sb = get_nearest_opposing_sr(h4, PIVOT_SR_H4_LR, standby_sig, raw_entry)
+        opp_sb = [x for x in (d_h1_sb, d_h4_sb) if x is not None]
+        min_opp_sb = min(opp_sb) if opp_sb else None
+        room_sb = (min_opp_sb / est_sl_dist) if (min_opp_sb is not None and est_sl_dist > 0) else 99.0
+
+        if est_sl_dist > 0 and est_sl_pips <= (MAX_SL_PIPS + 5.0) and room_sb >= 1.20:
+            sb_dir = "BUY" if standby_sig == 1 else "SELL"
+            watch_txt = "Sto %K ตัดกลับ ≥ 30" if standby_sig == 1 else "Sto %K ตัดกลับ ≤ 70"
+            est_px = raw_entry + basis
+            est_sl_px = est_sl_raw + basis
+            room_sb_str = "BLUE SKY" if room_sb >= 50.0 else f"{room_sb:.2f}R"
+            sb_msg = (
+                f"🟡 <b>[STANDBY {sb_dir}] เตรียมพร้อม EURUSD (M5) — ยังไม่ต้องกด!</b>\n"
+                f"🕒 Bar: {last_bar_ict} ICT | ราคาตอนนี้ ~<b>{est_px:.5f}</b>\n"
+                f"📍 คาดการณ์ SL: ~<b>{est_sl_px:.5f}</b> (~{est_sl_pips:.1f} pips)\n"
+                f"📊 BOS D1/H4/H1: <b>{t_lbl(trend)}</b> | H1 ADX: {adx_h1:.1f} | S&R Room: {room_sb_str}\n"
+                f"⏳ เงื่อนไขที่กำลังรอ: <b>{watch_txt} + RelVol ≥ 1.3x</b>\n"
+                f"📲 เปิดแอป Exness / MT5 เตรียมตั้ง Lot ไว้ได้เลย — รอแจ้งเตือนยืนยัน <b>{'🟢 BUY' if standby_sig == 1 else '🔴 SELL'}</b> อีก 5–15 นาที!"
+            )
+            print("\n=== STANDBY TRIGGERED ===")
+            print(sb_msg)
+            if not dry_run:
+                sent = notify_all(sb_msg)
+                print(f"Standby delivered via: {sent or 'NONE'}")
+            return
+
+    # Check confirmed entry signal gate
     sig = 1 if (trend == 1 and sto_buy) else (-1 if (trend == -1 and sto_sell) else 0)
     if sig == 0 or not adx_ok or not vol_ok or near_news:
         print("  Result         : NO SIGNAL")
