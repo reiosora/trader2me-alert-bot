@@ -1,0 +1,54 @@
+name: Trader2me v2.5 Sniper Alert Bot
+
+on:
+  schedule:
+    # 1) Pre-Market Briefing: Tue-Fri at 13:55 ICT (06:55 UTC) & 19:55 ICT (12:55 UTC)
+    - cron: '55 6,12 * * 2-5'
+    # 2) Live M5 Signal Scan during Dual Killzone (Tue-Fri):
+    #    14:00-15:59 ICT = 07:00-08:59 UTC | 20:00-21:30 ICT = 13:00-14:30 UTC
+    - cron: '*/5 7,8,13,14 * * 2-5'
+
+  # 1-Click Manual Test Button in GitHub Actions UI
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run Mode'
+        required: true
+        default: 'test-notify'
+        type: choice
+        options:
+          - test-notify
+          - briefing
+          - scan-now
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run Trader2me v2.5 Sniper Bot
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.mode }}" = "test-notify" ]; then
+              python t2m_v25_alert_bot.py --test-notify
+            elif [ "${{ inputs.mode }}" = "briefing" ]; then
+              python t2m_v25_alert_bot.py --briefing
+            else
+              python t2m_v25_alert_bot.py --ignore-session
+            fi
+          elif [ "${{ github.event.schedule }}" = "55 6,12 * * 2-5" ]; then
+            python t2m_v25_alert_bot.py --briefing
+          else
+            python t2m_v25_alert_bot.py
+          fi
