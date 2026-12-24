@@ -12,6 +12,7 @@ Exact Conditions (NO other filters — manual review after alert):
 import json
 import math
 import os
+import random
 import sys
 import urllib.parse
 import urllib.request
@@ -109,7 +110,7 @@ def send_discord(text):
     if not webhook:
         return False
     md = text.replace("<b>", "**").replace("</b>", "**")
-    payload = json.dumps({"content": md}).encode("utf-8")
+    payload = json.dumps({"username": "เมย์ (May) 🎀", "content": md}).encode("utf-8")
     req = urllib.request.Request(
         webhook,
         data=payload,
@@ -151,9 +152,9 @@ def main():
 
     if force_test:
         msg = (
-            "<b>[TEST] EURUSD 5M — Heatmap + Sto(9,3,3) Scanner Online!</b>\n"
-            f"Time: {now_ict.strftime('%Y-%m-%d %H:%M')} ICT\n"
-            f"Rule: HMV(610) Yellow+ (>1.0) & Sto(9,3,3) > {STO_HIGH_LEVEL:.0f} or < {STO_LOW_LEVEL:.0f}"
+            "🎀 <b>สวัสดีค่ะนายท่าน เมย์มาประจำห้อง Heatmap + Sto(9,3,3) ให้แล้วนะคะ!</b>\n"
+            f"🕒 เวลาตอนนี้: {now_ict.strftime('%Y-%m-%d %H:%M')} ICT\n"
+            f"👀 ถ้า EURUSD 5M มีแท่งเหลืองขึ้นไปพร้อม Sto > {STO_HIGH_LEVEL:.0f} หรือ < {STO_LOW_LEVEL:.0f} เมื่อไหร่ เมย์จะรีบมาสะกิดนายท่านทันทีเลยค่ะ!"
         )
         sent = notify_all(msg)
         print(f"Test sent via: {sent or 'NONE'}")
@@ -197,18 +198,24 @@ def main():
 
     if is_yellow_up and (is_high_zone or is_low_zone):
         if is_high_zone:
-            zone_hdr = f"🔴 <b>EURUSD 5M: Heatmap + Sto > {STO_HIGH_LEVEL:.0f} (โซนมอง SELL)</b>"
-            cross_note = " ⚡ <b>%K ตัดลงใต้ %D แล้ว!</b>" if kd_cross_dn else ""
+            zone_hdr = random.choice([
+                f"🔴🎀 <b>นายท่านคะ มาดูกราฟหน่อยค่ะ! Heatmap ขึ้นพร้อม Sto > {STO_HIGH_LEVEL:.0f} (โซนมอง SELL)</b>",
+                f"🔴🎀 <b>ขออนุญาตสะกิดค่ะนายท่าน! EURUSD 5M แท่งเหลืองมาแล้ว + Sto สูงกว่า {STO_HIGH_LEVEL:.0f} ค่ะ</b>",
+            ])
+            cross_note = " ⚡ <b>เส้น %K เพิ่งตัดลงใต้ %D ด้วยนะคะ!</b>" if kd_cross_dn else ""
         else:
-            zone_hdr = f"🟢 <b>EURUSD 5M: Heatmap + Sto < {STO_LOW_LEVEL:.0f} (โซนมอง BUY)</b>"
-            cross_note = " ⚡ <b>%K ตัดขึ้นเหนือ %D แล้ว!</b>" if kd_cross_up else ""
+            zone_hdr = random.choice([
+                f"🟢🎀 <b>นายท่านคะ มาดูกราฟหน่อยค่ะ! Heatmap ขึ้นพร้อม Sto < {STO_LOW_LEVEL:.0f} (โซนมอง BUY)</b>",
+                f"🟢🎀 <b>ขออนุญาตสะกิดค่ะนายท่าน! EURUSD 5M แท่งเหลืองมาแล้ว + Sto ต่ำกว่า {STO_LOW_LEVEL:.0f} ค่ะ</b>",
+            ])
+            cross_note = " ⚡ <b>เส้น %K เพิ่งตัดขึ้นเหนือ %D ด้วยนะคะ!</b>" if kd_cross_up else ""
 
         msg = (
             f"{zone_hdr}\n"
             f"🕒 แท่ง 5M: {bar_ict} ICT | ราคา ~<b>{px:.5f}</b>\n"
             f"🔥 Heatmap (610): <b>{hmv_lbl}</b> (std={stdbar:.2f})\n"
             f"📊 Sto(9,3,3): <b>%K = {k1:.1f}</b> | %D = {d1:.1f}{cross_note}\n"
-            f"👀 เปิดกราฟเช็กโครงสร้างต่อเองได้เลยครับ!"
+            f"☕ นายท่านลองเปิดกราฟเช็กโครงสร้างต่อเองได้เลยนะคะ เมย์มารอรายงานแค่นี้ก่อนค่ะ"
         )
         print("\n=== ALERT TRIGGERED ===")
         print(msg)
