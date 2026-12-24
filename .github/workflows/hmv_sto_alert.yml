@@ -4,7 +4,7 @@ on:
   schedule:
     # Runs every 5 mins, Mon-Fri during 13:00-23:00 ICT (06:00-15:59 UTC)
     # Note: If your GitHub repo is PUBLIC (Secrets stay hidden!), you can change '6-15' to '*' for 24h Mon-Fri unlimited free runs!
-    - cron: '*/5 6-15 * * 1-5'
+    - cron: '*/5 * * * 1-5'
 
   workflow_dispatch:
     inputs:
