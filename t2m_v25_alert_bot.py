@@ -15,6 +15,7 @@ Logic (1:1 parity with Trader2me_v25.mq5 / Run 9 Sniper):
 
 import json
 import os
+import random
 import subprocess
 import sys
 import urllib.request
@@ -291,7 +292,7 @@ def send_discord(text):
         return False
     # Convert basic HTML bold to Discord markdown
     md = text.replace("<b>", "**").replace("</b>", "**")
-    payload = json.dumps({"content": md}).encode("utf-8")
+    payload = json.dumps({"username": "เมย์ (May) 🎀", "content": md}).encode("utf-8")
     req = urllib.request.Request(
         webhook,
         data=payload,
@@ -337,9 +338,9 @@ def main():
 
     if force_test:
         msg = (
-            "<b>[TEST] Trader2me v2.5 Sniper Bot Online!</b>\n"
-            f"Time: {now_ict.strftime('%Y-%m-%d %H:%M')} ICT\n"
-            "Status: Ready to monitor EURUSD Tue-Fri (14:00-16:00 & 20:00-21:30 ICT)"
+            "🎀 <b>สวัสดีค่ะนายท่าน เมย์พร้อมเฝ้ากราฟให้แล้วนะคะ!</b>\n"
+            f"🕒 เวลาตอนนี้: {now_ict.strftime('%Y-%m-%d %H:%M')} ICT\n"
+            "☕ เมย์จะคอยดู EURUSD รอบอังคาร–ศุกร์ (14:00–16:00 และ 20:00–21:30 น.) ให้เองค่ะ มีสัญญาณเมื่อไหร่จะรีบมาเรียกนายท่านทันทีเลยนะคะ"
         )
         sent = notify_all(msg)
         print(f"Test notification sent via: {sent or 'NONE (no secrets configured)'}")
@@ -402,23 +403,34 @@ def main():
 
     if briefing_mode:
         ready = (trend != 0 and adx_ok)
-        hdr = "🔥 <b>[PRE-MARKET READY] EURUSD v2.5 Sniper</b>" if ready else "⏸️ <b>[PRE-MARKET] EURUSD v2.5 — รอดูก่อน</b>"
-        news_str = ", ".join(near_news) if near_news else "CLEAR"
+        if ready:
+            hdr = random.choice([
+                "🎀🔥 <b>นายท่านคะ รอบนี้กราฟ EURUSD พร้อมรบแล้วค่ะ!</b>",
+                "🎀🔥 <b>มารายงานค่ะนายท่าน เทรนด์รอบนี้ตรงกันสวยเลยนะคะ!</b>",
+            ])
+            tail = "เดี๋ยวเมย์เฝ้าแท่ง 5M ให้ต่อนะคะ ถ้าเข้าโซนเมื่อไหร่จะรีบส่งสัญญาณ STANDBY มาเรียกนายท่านทันทีเลยค่ะ ☕"
+        else:
+            hdr = random.choice([
+                "🎀☕ <b>มารายงานก่อนเปิดรอบค่ะนายท่าน รอบนี้ยังพักผ่อนได้นะคะ</b>",
+                "🎀☕ <b>นายท่านคะ รอบนี้กราฟยังไม่สวยเท่าไหร่ค่ะ พักสายตาก่อนได้เลย</b>",
+            ])
+            tail = "เทรนด์หรือ ADX ยังไม่เข้าแผนค่ะ นายท่านไปทำอย่างอื่นต่อได้สบายเลย เดี๋ยวเมย์คอยดูไว้ให้เองนะคะ"
+        news_str = ", ".join(near_news) if near_news else "ปลอดข่าวแดงค่ะ ✨"
         days_idle = get_days_since_last_commit(now_ts)
         gh_warn = ""
         if days_idle is not None and days_idle >= 56 and now_ict.hour < 16:
             days_left = max(0, 60 - days_idle)
             gh_warn = (
-                f"\n\n⏰ <b>[เตือนกฎ 60 วัน GitHub — เหลืออีก {days_left} วัน!]</b>\n"
-                f"ไม่ได้อัปเดต Repo มาแล้ว {days_idle} วัน — เข้า GitHub กด Edit/Commit เล็ก ๆ หรือกด Enable workflow เพื่อรีเซ็ตเวลาอีก 60 วันครับ!"
+                f"\n\n⏰ <b>ขออนุญาตเตือนเรื่องสำคัญค่ะนายท่าน! (กฎ 60 วัน GitHub เหลืออีก {days_left} วัน)</b>\n"
+                f"Repo ไม่ได้อัปเดตมา {days_idle} วันแล้วค่ะ รบกวนนายท่านเข้าไปกด Edit/Commit นิดนึง หรือกด Enable workflow เพื่อต่ออายุให้เมย์ทำงานต่อได้อีก 60 วันนะคะ 🥺"
             )
         bmsg = (
             f"{hdr}\n"
             f"🕒 {now_ict.strftime('%Y-%m-%d %H:%M')} ICT\n"
             f"📊 BOS D1/H4/H1: <b>{t_lbl(t_d1)} / {t_lbl(t_h4)} / {t_lbl(t_h1)}</b>\n"
-            f"📈 H1 ADX(14): <b>{adx_h1:.1f}</b> ({'OK 20-45' if adx_ok else 'WAIT'})\n"
-            f"📰 Red News ±30m: {news_str}\n"
-            f"➡️ {'เตรียมเฝ้าสัญญาณ BUY/SELL รอบนี้!' if ready else 'เทรนด์/ADX ยังไม่เข้าเงื่อนไข พักจอได้ครับ'}"
+            f"📈 H1 ADX(14): <b>{adx_h1:.1f}</b> ({'ผ่านเกณฑ์ 20–45' if adx_ok else 'ยังไม่ผ่านเกณฑ์'})\n"
+            f"📰 ข่าวแดง ±30 นาที: {news_str}\n"
+            f"💬 {tail}"
             f"{gh_warn}"
         )
         print("\n=== BRIEFING MESSAGE ===")
@@ -446,14 +458,18 @@ def main():
             watch_txt = "Sto %K ตัดกลับ ≥ 30" if standby_sig == 1 else "Sto %K ตัดกลับ ≤ 70"
             est_px = raw_entry + basis
             est_sl_px = est_sl_raw + basis
-            room_sb_str = "BLUE SKY" if room_sb >= 50.0 else f"{room_sb:.2f}R"
+            room_sb_str = "ทางโล่ง (Blue Sky)" if room_sb >= 50.0 else f"{room_sb:.2f}R"
+            sb_intro = random.choice([
+                f"🟡🎀 <b>นายท่านคะ เตรียมตัวไว้นะคะ! [STANDBY {sb_dir}] EURUSD (M5)</b>",
+                f"🟡🎀 <b>ใกล้ได้จังหวะแล้วค่ะนายท่าน! [STANDBY {sb_dir}] EURUSD (M5)</b>",
+            ])
             sb_msg = (
-                f"🟡 <b>[STANDBY {sb_dir}] เตรียมพร้อม EURUSD (M5) — ยังไม่ต้องกด!</b>\n"
-                f"🕒 Bar: {last_bar_ict} ICT | ราคาตอนนี้ ~<b>{est_px:.5f}</b>\n"
+                f"{sb_intro}\n"
+                f"🕒 แท่ง 5M: {last_bar_ict} ICT | ราคาตอนนี้ ~<b>{est_px:.5f}</b>\n"
                 f"📍 คาดการณ์ SL: ~<b>{est_sl_px:.5f}</b> (~{est_sl_pips:.1f} pips)\n"
-                f"📊 BOS D1/H4/H1: <b>{t_lbl(trend)}</b> | H1 ADX: {adx_h1:.1f} | S&R Room: {room_sb_str}\n"
-                f"⏳ เงื่อนไขที่กำลังรอ: <b>{watch_txt} + RelVol ≥ 1.3x</b>\n"
-                f"📲 เปิดแอป Exness / MT5 เตรียมตั้ง Lot ไว้ได้เลย — รอแจ้งเตือนยืนยัน <b>{'🟢 BUY' if standby_sig == 1 else '🔴 SELL'}</b> อีก 5–15 นาที!"
+                f"📊 เทรนด์ D1/H4/H1: <b>{t_lbl(trend)}</b> | H1 ADX: {adx_h1:.1f} | ระยะถึงแนวขวาง: {room_sb_str}\n"
+                f"⏳ ตอนนี้กำลังรอ: <b>{watch_txt} + RelVol ≥ 1.3x</b>\n"
+                f"📲 นายท่านเปิดแอป Exness / MT5 เตรียมคำนวณ Lot รอไว้ก่อนได้เลยนะคะ <b>ยังไม่ต้องกดเข้า</b> เดี๋ยวถ้าปิดแท่งสวยเมย์จะรีบมาส่งสัญญาณ <b>{'🟢 BUY' if standby_sig == 1 else '🔴 SELL'}</b> ให้ทันทีค่ะ!"
             )
             print("\n=== STANDBY TRIGGERED ===")
             print(sb_msg)
@@ -493,17 +509,20 @@ def main():
     tp2_px = entry_px + sig * TP2_R * sl_dist
     dir_str = "BUY" if sig == 1 else "SELL"
     emoji = "🟢" if sig == 1 else "🔴"
-    room_str = "BLUE SKY" if room_r >= 50.0 else f"{room_r:.2f}R"
-
+    room_str = "ทางโล่ง (Blue Sky)" if room_r >= 50.0 else f"{room_r:.2f}R"
+    sig_intro = random.choice([
+        f"{emoji}🎀 <b>ได้จังหวะแล้วค่ะนายท่าน! สัญญาณ {dir_str} EURUSD (M5) มาแล้วค่ะ!</b>",
+        f"{emoji}🎀 <b>นายท่านคะ ครบทุกเงื่อนไขแล้ว! ลุย {dir_str} EURUSD (M5) ได้เลยค่ะ!</b>",
+    ])
     msg = (
-        f"{emoji} <b>Trader2me v2.5 SNIPER: {dir_str} EURUSD (M5)</b>\n"
-        f"🕒 Bar: {last_bar_ict} ICT\n"
-        f"📍 Entry : <b>{entry_px:.5f}</b>\n"
-        f"🛑 SL    : <b>{sl_px:.5f}</b> ({sl_pips:.1f} pips)\n"
-        f"🎯 TP1 1:2: <b>{tp1_px:.5f}</b> (Close 50% + Move SL to BE)\n"
-        f"🏆 TP2 1:3: <b>{tp2_px:.5f}</b> (Final TP)\n"
-        f"📊 H1 ADX: {adx_h1:.1f} | RelVol: {max(rel_vals):.2f}x | S&R Room: {room_str}\n"
-        f"⚠️ Reminder: Double-check Red EUR/USD News & 1-Loss Daily Stop!"
+        f"{sig_intro}\n"
+        f"🕒 แท่ง 5M: {last_bar_ict} ICT\n"
+        f"📍 Entry  : <b>{entry_px:.5f}</b>\n"
+        f"🛑 SL     : <b>{sl_px:.5f}</b> ({sl_pips:.1f} pips)\n"
+        f"🎯 TP1 1:2: <b>{tp1_px:.5f}</b> (ถึงแล้วแบ่งปิด 50% + เลื่อนกันทุนนะคะ)\n"
+        f"🏆 TP2 1:3: <b>{tp2_px:.5f}</b> (เป้าสุดท้ายค่ะ)\n"
+        f"📊 H1 ADX: {adx_h1:.1f} | RelVol: {max(rel_vals):.2f}x | ระยะแนวขวาง: {room_str}\n"
+        f"🎀 เมย์ฝากเช็กข่าวแดงอีกทีแล้วคุม Lot ตามแผนด้วยนะคะ ขอให้ไม้นี้กำไรปัง ๆ ค่ะนายท่าน! ✨"
     )
     print("\n=== SIGNAL TRIGGERED ===")
     print(msg)
