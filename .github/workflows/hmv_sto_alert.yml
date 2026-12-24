@@ -1,0 +1,43 @@
+name: EURUSD 5M Heatmap + Sto(9,3,3) Alert
+
+on:
+  schedule:
+    # Runs every 5 mins, Mon-Fri during 13:00-23:00 ICT (06:00-15:59 UTC)
+    # Note: If your GitHub repo is PUBLIC (Secrets stay hidden!), you can change '6-15' to '*' for 24h Mon-Fri unlimited free runs!
+    - cron: '*/5 6-15 * * 1-5'
+
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Run Mode'
+        required: true
+        default: 'test-notify'
+        type: choice
+        options:
+          - test-notify
+          - scan-now
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run EURUSD 5M HMV + Sto(9,3,3) Bot
+        env:
+          DISCORD_WEBHOOK_HMV: ${{ secrets.DISCORD_WEBHOOK_HMV }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.mode }}" = "test-notify" ]; then
+            python hmv_sto_alert_bot.py --test-notify
+          else
+            python hmv_sto_alert_bot.py
+          fi
